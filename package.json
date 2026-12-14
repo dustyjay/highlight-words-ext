@@ -1,0 +1,72 @@
+{
+  "name": "word-highlight",
+  "displayName": "word-highlight",
+  "description": "Highlight any word or phrase of your choice. You also get to specify the highlight color and preview the list of files where your selected words are present",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.150.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "word-highlight.helloWorld",
+        "title": "Hello World"
+      },
+      {
+        "command": "word-highlight.addWord",
+        "title": "Add Word to Highlight"
+      },
+      {
+        "command": "word-highlight.removeWord",
+        "title": "Remove Word from Highlight"
+      },
+      {
+        "command": "word-highlight.removeAll",
+        "title": "Remove All from Highlight"
+      },
+      {
+        "command": "word-highlight.changeColor",
+        "title": "Change Highlight Color"
+      },
+      {
+        "command": "word-highlight.manageWords",
+        "title": "Manage All Highlighted Words"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "yarn run package",
+    "compile": "webpack",
+    "watch": "webpack --watch",
+    "package": "webpack --mode production --devtool hidden-source-map",
+    "compile-tests": "tsc -p . --outDir out",
+    "watch-tests": "tsc -p . -w --outDir out",
+    "pretest": "yarn run compile-tests && yarn run compile && yarn run lint",
+    "lint": "eslint src",
+    "test": "vscode-test"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.150.0",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "24.x",
+    "typescript-eslint": "^8.61.1",
+    "eslint": "^10.5.0",
+    "typescript": "^6.0.3",
+    "ts-loader": "^9.6.2",
+    "webpack": "^5.107.2",
+    "webpack-cli": "^7.0.3",
+    "@vscode/test-cli": "^0.0.15",
+    "@vscode/test-electron": "^3.0.0"
+  },
+  "overrides": {
+    "diff": "^8.0.4",
+    "serialize-javascript": "^7.0.6"
+  }
+}

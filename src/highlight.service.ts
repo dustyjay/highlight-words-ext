@@ -3,71 +3,110 @@ import * as vscode from 'vscode';
 interface Highlight {
   word: string
   color: string
-  decoration: vscode.TextEditorDecorationType
 }
 
 export class HighlightService {
-  private rules: Map<string, Highlight> = new Map();
-  private readonly STORAGE_KEY = 'highlightRules';
-  public static readonly DEFAULT_COLOR = 'rgba(255, 215, 0, 0.35)'
+  private decorations: Map<string, vscode.TextEditorDecorationType> = new Map();
+  private static readonly STORAGE_KEY = 'highlightRules';
+  public static readonly DEFAULT_COLOR = 'yellow'
 
-  constructor(private storage: vscode.Memento) {
-    this.loadFromStorage();
+  constructor(private storage: vscode.Memento) { }
+
+  getRules () {
+    const rules = this.storage.get<Highlight[]>(HighlightService.STORAGE_KEY, []);
+    return new Map(rules.map(rule => [rule.word, rule]));
   }
 
-  getRules (): Map<string, Highlight> {
-    return this.rules;
-  }
-
-  loadFromStorage (): void {
-    const storedRules = this.storage.get<Map<string, Highlight>>(this.STORAGE_KEY);
-    if (storedRules) {
-      this.rules = new Map(storedRules);
-    }
-  }
-
-  saveToStorage (): void {
-    this.storage.update(this.STORAGE_KEY, Array.from(this.rules.entries()));
+  saveToStorage (updated: Map<string, Highlight>): void {
+    this.storage.update(HighlightService.STORAGE_KEY, Array.from(updated.values()));
   }
 
   async changeColor (word: string, color: string) {
-    const existing = this.rules.get(word)
+    const rules = this.getRules()
+    const existing = rules.get(word)
     if (!existing) return;
 
-    this.rules.set(word, { ...existing, color, decoration: this.createDecorEntry(color) });
+    rules.set(word, { ...existing, color });
+    await this.saveToStorage(rules);
+    this.updateDecoration(word, color)
     this.refreshAllEditors();
-    await this.saveToStorage();
   }
 
-  createDecorEntry (color: string) {
-    return vscode.window.createTextEditorDecorationType({
+  private updateDecoration (word: string, color: string) {
+    const decoration = this.decorations.get(word);
+    if (decoration) {
+      decoration.dispose();
+
+      const newDecoration = vscode.window.createTextEditorDecorationType({
+        backgroundColor: color,
+        border: `1px solid ${color}`,
+        borderRadius: '2px',
+        borderSpacing: '2px'
+      })
+      this.decorations.set(word, newDecoration);
+    }
+  }
+
+  private getOrCreateDecoration (word: string, color: string) {
+    const existing = this.decorations.get(word);
+    if (existing) return existing;
+
+    const decoration = vscode.window.createTextEditorDecorationType({
       backgroundColor: color,
       border: `1px solid ${color}`,
-      borderRadius: '2px'
+      borderRadius: '2px',
+      borderSpacing: '2px'
     });
-
+    this.decorations.set(word, decoration);
+    return decoration;
   }
 
   async addWord (word: string, color = HighlightService.DEFAULT_COLOR) {
-    this.rules.set(word, { word, color, decoration: this.createDecorEntry(color) });
+    const rules = this.getRules()
+    if (rules.has(word)) {
+      await this.changeColor(word, color);
+      return;
+    }
+
+    rules.set(word, { word, color });
+    await this.saveToStorage(rules);
     this.refreshAllEditors();
-    await this.saveToStorage();
   }
 
   async removeWord (word: string) {
-    const existingHighlight = this.rules.get(word);
+    const rules = this.getRules()
+    const existingHighlight = rules.get(word);
+
     if (existingHighlight) {
-      existingHighlight.decoration.dispose();
-      this.rules.delete(word);
+      rules.delete(word);
+      await this.saveToStorage(rules);
+      // this.cleanDecoration(Array.from(rules.values()))
       this.refreshAllEditors()
-      await this.saveToStorage();
     }
   }
 
   async removeAll () {
-    this.rules.clear();
+    await this.saveToStorage(new Map());
+    this.cleanAllDecorations();
     this.refreshAllEditors()
-    await this.saveToStorage();
+  }
+
+  private cleanAllDecorations () {
+    for (const decor of this.decorations.values()) {
+      decor.dispose();
+    }
+
+    this.decorations.clear()
+  }
+
+  private cleanDecoration (activeRules: Highlight[]): void {
+    const activeWords = new Set(activeRules.map((r) => r.word));
+    for (const [word, decoration] of this.decorations.entries()) {
+      if (!activeWords.has(word)) {
+        decoration.dispose();
+        this.decorations.delete(word);
+      }
+    }
   }
 
   refreshAllEditors () {
@@ -76,23 +115,20 @@ export class HighlightService {
 
   applyHighlights (editor: vscode.TextEditor) {
     if (!editor) return;
-    // const rules = this.getRules();
-    const activeColors = new Set(Array.from(this.rules.values()).map((r) => r.color));
 
-    // Clear decorations for colors that no longer have rules
-    for (const [, highlight] of this.rules.entries()) {
-      if (!activeColors.has(highlight.color)) {
-        editor.setDecorations(highlight.decoration, [])
-      }
+    const rules = this.getRules().values()
+    for (const decor of this.decorations.values()) {
+      editor.setDecorations(decor, []);
     }
 
-    if (this.rules.size === 0) {
-      return;
-    }
+    for (const { word, color } of rules) {
+      // rules.forEach(highlight => {
+      const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-    this.rules.forEach(highlight => {
-      const regex = new RegExp(`(${highlight.word})`, 'gi');
-      const decorations: vscode.DecorationOptions[] = [];
+      // Strictly matches standalone words or phrases without matching inside larger identifiers
+      const regex = new RegExp(`(?<![\\w-])(${escaped})(?![\\w-])`, 'g');
+      const ranges: vscode.DecorationOptions[] = [];
+      const decoration = this.getOrCreateDecoration(word, color);
       for (let i = 0; i < editor.document.lineCount; i++) {
         const line = editor.document.lineAt(i);
         let match;
@@ -100,23 +136,18 @@ export class HighlightService {
           const startPos = new vscode.Position(i, match.index);
           const endPos = new vscode.Position(i, match.index + match[0].length);
           const range = new vscode.Range(startPos, endPos);
-          decorations.push({ range });
+          ranges.push({ range });
         }
       }
-      editor.setDecorations(highlight.decoration, decorations);
-    });
-  }
-
-  highlightWord (text: string, word: string): string {
-    const regex = new RegExp(`(${word})`, 'gi');
-    return text.replace(regex, '<mark>$1</mark>');
+      editor.setDecorations(decoration, ranges);
+    }
   }
 
   dispose () {
-    for (const rule of this.rules.values()) {
-      rule.decoration.dispose();
-    }
+    this.cleanAllDecorations();
+  }
 
-    this.rules.clear()
+  public async cleanupLegacyStorage (): Promise<void> {
+    await this.storage.update(HighlightService.STORAGE_KEY, undefined);
   }
 }

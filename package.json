@@ -16,28 +16,24 @@
   "contributes": {
     "commands": [
       {
-        "command": "word-highlight.helloWorld",
-        "title": "Hello World"
-      },
-      {
         "command": "word-highlight.addWord",
-        "title": "Add Word to Highlight"
+        "title": "Word Highlight: Add Word"
       },
       {
         "command": "word-highlight.removeWord",
-        "title": "Remove Word from Highlight"
+        "title": "Word Highlight: Remove word"
       },
       {
         "command": "word-highlight.removeAll",
-        "title": "Remove All from Highlight"
+        "title": "Word Highlight: Remove all words"
       },
       {
         "command": "word-highlight.changeColor",
-        "title": "Change Highlight Color"
+        "title": "Word Highlight: Change highlight color"
       },
       {
         "command": "word-highlight.manageWords",
-        "title": "Manage All Highlighted Words"
+        "title": "Word Highlight: Manage all highlighted words"
       }
     ]
   },

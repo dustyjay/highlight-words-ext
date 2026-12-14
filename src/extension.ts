@@ -24,8 +24,8 @@ export function activate (context: vscode.ExtensionContext) {
 		if (!input?.trim()) return
 
 		const color = await vscode.window.showInputBox({
-			prompt: 'Enter the highlight color. (Leave blank for default color)',
-			placeHolder: 'Default color is rgba(255, 215, 0, 0.35)',
+			prompt: 'Enter the highlight color. eg yellow, #333, rgba(255, 215, 0, 0.35). Leave blank for default color',
+			placeHolder: 'Default color is yellow',
 			value: HighlightService.DEFAULT_COLOR
 		});
 
@@ -55,10 +55,12 @@ export function activate (context: vscode.ExtensionContext) {
 
 		if (!selected) return
 
+		const defaultColor = rules.get(selected)?.color ?? HighlightService.DEFAULT_COLOR
+
 		const color = await vscode.window.showInputBox({
-			prompt: 'Enter the new highlight color. (Leave blank for default color)',
-			placeHolder: 'Default color is rgba(255, 215, 0, 0.35)',
-			value: HighlightService.DEFAULT_COLOR
+			prompt: 'Enter the highlight color. eg yellow, #333, rgba(255, 215, 0, 0.35). Leave blank for default color',
+			placeHolder: 'Default color is yellow',
+			value: defaultColor
 		});
 
 		if (color === undefined) return;
@@ -92,8 +94,8 @@ export function activate (context: vscode.ExtensionContext) {
 		quickPick.onDidTriggerItemButton(async event => {
 			if (event.button.tooltip === 'Edit color') {
 				const color = await vscode.window.showInputBox({
-					prompt: 'Enter the new highlight color. Leave blank for default color',
-					placeHolder: 'Default color is rgba(255, 215, 0, 0.35)',
+					prompt: 'Change the highlight color. Leave blank for default color',
+					placeHolder: 'Default color is yellow',
 					value: event.item.description
 				});
 				if (color !== undefined) {
@@ -102,6 +104,7 @@ export function activate (context: vscode.ExtensionContext) {
 				}
 			} else if (event.button.tooltip === 'Remove word') {
 				await highlightService.removeWord(event.item.label);
+				highlightService.refreshAllEditors()
 				quickPick.items = quickPick.items.filter(i => i.label !== event.item.label)
 
 				if (quickPick.items.length === 0) {
@@ -124,6 +127,7 @@ export function activate (context: vscode.ExtensionContext) {
 	});
 
 	context.subscriptions.push(highlightService, addWordCmd, removeWordCmd, removeAllCmd, changeColorCmd, manageWordsCmd, disposable,
+		vscode.window.onDidChangeVisibleTextEditors(highlightService.refreshAllEditors.bind(highlightService)),
 		vscode.window.onDidChangeActiveTextEditor(editor => {
 			if (editor) {
 				highlightService.applyHighlights(editor);

@@ -1,8 +1,14 @@
 {
   "name": "word-highlight",
-  "displayName": "word-highlight",
+  "displayName": "Word Highlight",
   "description": "Highlight any word or phrase of your choice. You also get to specify the highlight color and preview the list of files where your selected words are present",
   "version": "0.0.1",
+  "publisher": "JanetArisah",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dustyjay/highlight-words-ext"
+  },
   "engines": {
     "vscode": "^1.150.0"
   },
@@ -33,7 +39,7 @@
       },
       {
         "command": "word-highlight.manageWords",
-        "title": "Word Highlight: Manage all highlighted words"
+        "title": "Word Highlight: Manage highlighted words"
       }
     ]
   },
